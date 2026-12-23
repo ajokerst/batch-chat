@@ -1,0 +1,8 @@
+streamlit==1.32.0
+# Streamlit 1.32 needs NumPy 1.x, which newer PyArrow releases no longer work with.
+pyarrow==18.1.0
+anthropic>=2.25,<3
+streamlit-autorefresh==1.0.1
+requests==2.32.5
+tiktoken==0.6.0
+psycopg[binary]==3.2.13

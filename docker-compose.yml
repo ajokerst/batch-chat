@@ -1,0 +1,75 @@
+x-app: &app
+  build: .
+  restart: unless-stopped
+  volumes:
+    - ./data:/app/data
+    - ./models.json:/app/models.json:ro
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+x-app-env: &app-env
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?Set ANTHROPIC_API_KEY in .env}
+  DATABASE_URL: postgresql://claude@postgres:5432/claudechat
+  PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+  DB_CONNECT_RETRIES: 30
+  DB_CONNECT_DELAY: 2
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: claudechat
+      POSTGRES_USER: claude
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    # No "ports": only the other containers can reach the database.
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U claude -d claudechat"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  frontend:
+    <<: *app
+    command: ["sh", "-c", "python auth.py && exec streamlit run app.py --server.port=8501 --server.address=0.0.0.0"]
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:8501:8501"
+    environment:
+      <<: *app-env
+      APP_PASSWORD: ${APP_PASSWORD:-}
+      # The host address the port is published on; auth.py checks it.
+      APP_BIND_ADDRESS: ${BIND_ADDRESS:-127.0.0.1}
+      TUNNEL_CONFIGURED: ${CLOUDFLARE_TUNNEL_TOKEN:+yes}
+    healthcheck:
+      test: ["CMD", "python", "healthcheck_frontend.py"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  worker:
+    <<: *app
+    command: python worker.py
+    environment: *app-env
+    healthcheck:
+      test: ["CMD", "python", "healthcheck_worker.py"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 45s
+
+  cloudflared:
+    profiles: ["tunnel"]
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
