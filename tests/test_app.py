@@ -117,3 +117,29 @@ def test_completed_reply_writes_code_file_and_safe_output(page, sql):
     assert Path(block[0]['storage_path']).read_text() == 'print(1)\n'
     shown = [m.value for m in at.markdown]
     assert 'plan' in shown and not any('![' in value for value in shown)
+
+
+def test_every_code_block_is_saved(page, sql):
+    at = page()
+    thread = sql('SELECT thread_id FROM threads')[0]['thread_id']
+    content = '```c#\nclass A {}\n```\nThen:\n```python title="load.py"\nprint(1)\n```\nand\n```\nplain\n```\n'
+    sql("INSERT INTO messages (message_id, thread_id, role, content, status, created_at, cost) VALUES ('ast_x', ?, 'assistant', ?, 'completed_new', now(), 0)",
+        (thread, content))
+    at.run().run()
+    assert not at.exception
+    saved = {Path(b['storage_path']).suffix: Path(b['storage_path']).read_text() for b in sql('SELECT * FROM code_blocks')}
+    assert saved == {'.cs': 'class A {}\n', '.py': 'print(1)\n', '.txt': 'plain\n'}
+
+
+def test_stop_and_summarize_cancels_the_waiting_tasks(page, sql):
+    at = page()
+    thread = sql('SELECT thread_id FROM threads')[0]['thread_id']
+    sql("UPDATE threads SET mode='project'")
+    sql("INSERT INTO project_runs (project_run_id, thread_id, status, created_at, updated_at, execution_model, budget_limit, project_prompt) VALUES ('r', ?, 'budget_warning', now(), now(), 'claude-sonnet-5-6', 1, 'x')", (thread,))
+    for i, status in enumerate(['completed', 'pending']):
+        sql("INSERT INTO project_tasks (task_id, project_run_id, task_order, title, instructions, status, assigned_model, created_at, updated_at) VALUES (?, 'r', ?, 't', 'do', ?, 'claude-sonnet-5-6', now(), now())", (str(i), i, status))
+    at.run()
+    next(b for b in at.button if b.label == 'Stop + Summarize').click().run()
+    assert not at.exception
+    assert [t['status'] for t in sql('SELECT status FROM project_tasks ORDER BY task_order')] == ['completed', 'cancelled']
+    assert sql('SELECT status FROM project_runs')[0]['status'] == 'awaiting_summary'

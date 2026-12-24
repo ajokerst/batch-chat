@@ -142,8 +142,9 @@ def build_attachment_content(conn, message_id, compression_mode='auto', trigger=
                             if len(raw) > budget:
                                 skipped.append(zinfo.filename)
                                 continue
-                            budget -= len(raw)
-                            text_parts.append(f'<file name="{zinfo.filename}">\n{raw.decode("utf-8")}\n</file>')
+                            text = raw.decode("utf-8")
+                            budget -= len(raw)  # only text that is sent counts
+                            text_parts.append(f'<file name="{zinfo.filename}">\n{text}\n</file>')
                         except Exception:
                             skipped.append(zinfo.filename)
             except zipfile.BadZipFile:

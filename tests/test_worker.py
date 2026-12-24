@@ -219,3 +219,17 @@ def test_attachments(sql, tmp_path):
     assert 'hello' in blocks[0]['text'] and 'Not included' in blocks[0]['text']
     assert len(blocks[0]['text']) < 1000
     assert '<svg/>' in blocks[1]['text']
+
+
+def test_binary_zip_members_do_not_use_up_the_text_limit(sql, tmp_path, monkeypatch):
+    monkeypatch.setattr(worker, 'MAX_ZIP_TEXT_BYTES', 100)
+    path = tmp_path / 'p.zip'
+    with zipfile.ZipFile(path, 'w') as z:
+        z.writestr('photo.png', b'\xff' * 90)
+        z.writestr('dump.sql', 'select 1;' * 5)
+    sql("INSERT INTO stored_files (file_id, message_id, original_filename, media_type, storage_path, created_at) VALUES ('1', 'm', 'p.zip', 'application/zip', ?, ?)",
+        (str(path), datetime.now()))
+    conn = db.get_db()
+    blocks = worker.build_attachment_content(conn, 'm')
+    conn.close()
+    assert 'select 1;' in blocks[0]['text'] and 'photo.png' in blocks[0]['text']

@@ -22,7 +22,8 @@ GENERATED_DIR.mkdir(parents=True, exist_ok=True)
 LANG_EXT = {
     'python': '.py', 'py': '.py', 'sql': '.sql', 'html': '.html', 'javascript': '.js',
     'js': '.js', 'json': '.json', 'markdown': '.md', 'md': '.md', 'bash': '.sh', 'sh': '.sh',
-    'yaml': '.yml', 'yml': '.yml', 'xml': '.xml', 'css': '.css', 'typescript': '.ts', 'ts': '.ts'
+    'yaml': '.yml', 'yml': '.yml', 'xml': '.xml', 'css': '.css', 'typescript': '.ts', 'ts': '.ts',
+    'c#': '.cs', 'csharp': '.cs', 'c++': '.cpp', 'f#': '.fs', 'powershell': '.ps1'
 }
 
 def get_setting(key, default=None):
@@ -65,17 +66,17 @@ def create_code_files_for_message(message_id, thread_id, content):
     if not content: return
     conn = get_db()
 
-    parts = re.split(r'(```[\w\-]*\n.*?```)', content, flags=re.DOTALL)
+    parts = re.split(r'(```[^\n`]*\n.*?```)', content, flags=re.DOTALL)
     last_header = None
     code_index = 1
 
     for part in parts:
         if part.startswith('```'):
-            m = re.match(r'```([\w\-]*)\n(.*)```', part, flags=re.DOTALL)
+            m = re.match(r'```([^\n`]*)\n(.*)```', part, flags=re.DOTALL)
             if m:
-                lang = m.group(1).lower()
+                lang = re.sub(r'[^\w+#\-]', '', (m.group(1).split() or [''])[0]).lower()
                 code = m.group(2)
-                ext = LANG_EXT.get(lang, f'.{lang}' if lang else '.txt')
+                ext = LANG_EXT.get(lang) or '.' + re.sub(r'[^\w\-]', '', lang)
                 if ext == '.': ext = '.txt'
 
                 if last_header:
@@ -275,6 +276,8 @@ if thread_mode == 'project':
                 conn.execute("UPDATE project_runs SET status=?, paused_reason=NULL, updated_at=? WHERE project_run_id=?", ('running' if has_tasks else 'planning', datetime.now(), pr['project_run_id']))
                 conn.commit(); conn.close(); st.rerun()
             if b.button('Stop + Summarize'):
+                # Otherwise a later Retry (after a failed summary) would send the stopped tasks and cost money.
+                conn.execute("UPDATE project_tasks SET status='cancelled', updated_at=? WHERE project_run_id=? AND status='pending'", (datetime.now(), pr['project_run_id']))
                 conn.execute("UPDATE project_runs SET status='awaiting_summary', updated_at=? WHERE project_run_id=?", (datetime.now(), pr['project_run_id']))
                 conn.commit(); conn.close(); st.rerun()
             cheaper = models_config.load()['cheaper_model']
