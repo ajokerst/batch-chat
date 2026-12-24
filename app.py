@@ -269,7 +269,7 @@ if thread_mode == 'project':
         cols[3].metric('Warn %', f"{pr['budget_warning_pct']:.0f}%")
         cols[4].metric('Agents', pr['requested_agent_count'] or pr['manual_agent_count'])
         if pr['status'] in ['budget_warning', 'error']:
-            st.warning(safe_markdown(pr['paused_reason'] or 'Paused / Error'))
+            st.warning(safe_markdown((pr['paused_reason'] or 'Paused / Error').replace('$', '\\$')))  # two dollar signs would draw as math
             a,b,c = st.columns(3)
             if a.button('Retry / Continue'):
                 has_tasks = conn.execute("SELECT COUNT(*) c FROM project_tasks WHERE project_run_id=?", (pr['project_run_id'],)).fetchone()['c']
@@ -290,7 +290,7 @@ if thread_mode == 'project':
         if tasks:
             st.subheader('Project Tasks')
             for t in tasks:
-                cost_text = f" — est ${t['estimated_cost']:.4f} / actual ${t['actual_cost']:.4f}" if models_config.has_price(t['assigned_model']) else ''
+                cost_text = f" — est \\${t['estimated_cost']:.4f} / actual \\${t['actual_cost']:.4f}" if models_config.has_price(t['assigned_model']) else ''
                 st.write(safe_markdown(f"{t['task_order']}. {t['title']} — {t['status']}{cost_text}"))
 
 for msg in messages:

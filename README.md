@@ -4,6 +4,10 @@ A self-hosted web page for chatting with Claude models through Anthropic's Messa
 
 This is an unofficial project. It is not affiliated with, endorsed by, or sponsored by Anthropic. "Claude" and "Anthropic" are trademarks of Anthropic.
 
+![A sample project split into four tasks, with the estimated and actual cost of each](docs/screenshots/project.png)
+
+*Sample data.*
+
 ## How it works
 
 Four containers: a Streamlit web page, a background worker that submits and collects batches every 15 seconds, a PostgreSQL database, and (only if you ask for it) a Cloudflare tunnel.

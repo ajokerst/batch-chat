@@ -1,10 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.0.1 - 2026-12-24
 
 - Pictures and other binary files in an uploaded zip no longer use up the 10 MB text limit, so text files after them are sent.
 - Code blocks marked `c#`, `c++` or with extra words after the language are saved as files again. One such block used to stop the blocks after it from being saved too.
 - After Stop + Summarize, Retry no longer sends the tasks you stopped to the paid API.
+- Costs in the project panel are no longer drawn as a math formula.
 
 ## 1.0.0 - 2026-12-23 - First public version
 
